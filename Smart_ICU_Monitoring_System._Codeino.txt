@@ -1,0 +1,183 @@
+#include <LiquidCrystal.h>
+
+// LCD
+LiquidCrystal lcd(12, 11, A1, A2, A3, A4);
+
+// Sensors
+const int tempPin = A0;
+
+const int trigPin = 9;
+const int echoPin = 10;
+
+// Outputs
+const int greenLED = 2;
+const int yellowLED = 3;
+const int redLED = 4;
+
+const int buzzer = 5;
+const int resetButton = 6;
+
+bool alarmAcknowledged = false;
+
+void setup()
+{
+  pinMode(greenLED, OUTPUT);
+  pinMode(yellowLED, OUTPUT);
+  pinMode(redLED, OUTPUT);
+
+  pinMode(buzzer, OUTPUT);
+
+  pinMode(trigPin, OUTPUT);
+  pinMode(echoPin, INPUT);
+
+  pinMode(resetButton, INPUT_PULLUP);
+
+  lcd.begin(16, 2);
+
+  lcd.clear();
+  lcd.print("SMART ICU");
+  lcd.setCursor(0, 1);
+  lcd.print("MONITORING");
+
+  Serial.begin(9600);
+
+  delay(2000);
+}
+
+void loop()
+{
+  // Nurse Reset Button
+  if(digitalRead(resetButton) == LOW)
+  {
+    alarmAcknowledged = true;
+  }
+
+  // TMP36 Temperature
+  int tempReading = analogRead(tempPin);
+
+  float voltage = tempReading * (5.0 / 1023.0);
+
+  float temperature =
+      (voltage - 0.5) * 100.0;
+
+  // Ultrasonic Sensor
+  digitalWrite(trigPin, LOW);
+  delayMicroseconds(2);
+
+  digitalWrite(trigPin, HIGH);
+  delayMicroseconds(10);
+
+  digitalWrite(trigPin, LOW);
+
+  long duration =
+      pulseIn(echoPin, HIGH);
+
+  float distance =
+      duration * 0.034 / 2;
+
+  // Reset Outputs
+  digitalWrite(greenLED, LOW);
+  digitalWrite(yellowLED, LOW);
+  digitalWrite(redLED, LOW);
+
+  noTone(buzzer);
+
+  lcd.clear();
+
+  // ==========================
+  // CRITICAL CONDITION
+  // ==========================
+  if(temperature > 38 && distance > 20)
+  {
+    digitalWrite(redLED, HIGH);
+
+    if(!alarmAcknowledged)
+    {
+      tone(buzzer, 1500);
+    }
+
+    lcd.setCursor(0, 0);
+    lcd.print("CRITICAL ALERT");
+
+    lcd.setCursor(0, 1);
+    lcd.print("CALL NURSE");
+
+    alarmAcknowledged = false;
+  }
+
+  // ==========================
+  // HIGH FEVER
+  // ==========================
+  else if(temperature > 24)
+  {
+    digitalWrite(yellowLED, HIGH);
+
+    if(!alarmAcknowledged)
+    {
+      tone(buzzer, 1000);
+    }
+
+    lcd.setCursor(0, 0);
+    lcd.print("HIGH FEVER");
+
+    lcd.setCursor(0, 1);
+    lcd.print(temperature);
+    lcd.print(" C");
+
+    alarmAcknowledged = false;
+  }
+
+  // ==========================
+  // LOW SALINE
+  // ==========================
+  else if(distance > 50)
+  {
+    digitalWrite(redLED, HIGH);
+
+    if(!alarmAcknowledged)
+    {
+      tone(buzzer, 1200);
+    }
+
+    lcd.setCursor(0, 0);
+    lcd.print("SALINE LOW");
+
+    lcd.setCursor(0, 1);
+    lcd.print("REPLACE NOW");
+
+    alarmAcknowledged = false;
+  }
+
+  // ==========================
+  // PATIENT NORMAL
+  // ==========================
+  else
+  {
+    digitalWrite(greenLED, HIGH);
+
+    lcd.setCursor(0, 0);
+    lcd.print("PATIENT SAFE");
+
+    lcd.setCursor(0, 1);
+
+    lcd.print("T:");
+    lcd.print((int)temperature);
+
+    lcd.print("C ");
+
+    lcd.print("S:OK");
+
+    alarmAcknowledged = false;
+  }
+
+  // Serial Monitor
+  Serial.print("Temp: ");
+  Serial.print(temperature);
+
+  Serial.print(" C | Saline: ");
+  Serial.print(distance);
+
+  Serial.println(" cm");
+
+  delay(500);
+}
